@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LegerLens — Pemeriksa Buku Nilai Kelas</title>
+<style>
+:root{
+  --paper:#f2eee1; --sheet:#fbf9f1; --ink:#23211b; --muted:#7a7462;
+  --rule:#ddd6c2; --rule2:#c2baa1; --green:#1d5c3d; --green-d:#154730; --red:#a02c2c;
+  --serif:Georgia,"Times New Roman",Times,serif;
+  --mono:ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:var(--paper);color:var(--ink);font-family:var(--serif);line-height:1.5}
+.wrap{max-width:960px;margin:0 auto;padding:18px 16px 48px}
+
+/* ---------- masthead ---------- */
+.masthead{display:flex;align-items:center;gap:16px;padding:24px 0 14px;border-bottom:3px double var(--ink);margin-bottom:22px}
+.logo{color:var(--green);flex:none}
+.masthead h1{font-size:30px;font-weight:700;letter-spacing:.5px;line-height:1.1}
+.masthead h1 em{font-style:italic;color:var(--green)}
+.tagline{font-style:italic;color:var(--muted);font-size:14px;margin-top:3px}
+
+/* ---------- panel input ---------- */
+.panel{background:var(--sheet);border:1px solid var(--rule2);border-left:4px solid var(--green);
+  padding:18px;display:grid;grid-template-columns:1fr 260px;gap:18px;box-shadow:3px 4px 0 rgba(35,33,27,.06)}
+.lbl{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+textarea#csv{width:100%;height:236px;resize:vertical;font-family:var(--mono);font-size:12.5px;line-height:22px;
+  padding:2px 12px;color:var(--ink);border:1px solid var(--rule2);background-color:var(--sheet);
+  background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 21px,var(--rule) 21px,var(--rule) 22px);
+  background-attachment:local;outline:none}
+textarea#csv:focus{border-color:var(--green)}
+textarea#csv.drag{border:1.5px dashed var(--green)}
+.side{display:flex;flex-direction:column;gap:14px}
+.drop{display:block;border:1.5px dashed var(--rule2);padding:13px 12px;text-align:center;cursor:pointer;
+  color:var(--muted);font-size:13.5px}
+.drop:hover{border-color:var(--green);color:var(--green)}
+.drop svg{display:block;margin:0 auto 6px}
+.drop .hint{display:block;font-size:11px;font-style:italic;margin-top:4px}
+#fname{display:block;font-size:11px;font-style:italic;color:var(--muted);margin-top:5px;min-height:14px}
+.fld input{width:100%;font-family:var(--mono);font-size:16px;padding:7px 10px;border:1px solid var(--rule2);
+  background:var(--sheet);color:var(--ink);outline:none}
+.fld input:focus{border-color:var(--green)}
+.btns{display:flex;flex-direction:column;gap:8px}
+.btn{font-family:var(--serif);font-size:14.5px;padding:10px 12px;border:1.5px solid var(--ink);
+  background:transparent;color:var(--ink);cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.btn svg{vertical-align:-2px;margin-right:6px}
+.btn:hover{background:var(--ink);color:var(--sheet)}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fbf9f1;font-weight:700}
+.btn.primary:hover{background:var(--green-d);border-color:var(--green-d)}
+.btn:focus-visible,.drop:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+
+/* ---------- pesan ---------- */
+.msg{display:none;margin-top:14px;padding:8px 12px;font-size:13.5px;border-left:3px solid var(--ink)}
+.msg.ok{display:block;border-color:var(--green);color:var(--green);background:rgba(29,92,61,.07)}
+.msg.err{display:block;border-color:var(--red);color:var(--red);background:rgba(160,44,44,.07)}
+
+/* ---------- hasil ---------- */
+#results{margin-top:26px}
+.sumbar{display:flex;background:var(--sheet);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.stat{flex:1;padding:12px 8px;text-align:center;border-left:1px solid var(--rule2)}
+.stat:first-child{border-left:none}
+.stat .n{display:block;font-family:var(--mono);font-size:27px;font-weight:700;line-height:1.15}
+.stat .n.bad{color:var(--red)} .stat .n.good{color:var(--green)}
+.stat .l{font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.sec{margin-top:30px}
+.sec h2{font-size:19px;padding-bottom:7px;border-bottom:2px solid var(--ink);margin-bottom:12px;
+  display:flex;align-items:center;gap:10px}
+.secno{font-family:var(--mono);font-size:12px;width:24px;height:24px;border:1.5px solid var(--ink);
+  display:inline-flex;align-items:center;justify-content:center;flex:none}
+.sec h3{font-size:15.5px;margin:16px 0 8px}
+.chip{font-family:var(--mono);font-size:11px;color:#fbf9f1;background:var(--red);padding:2px 8px;margin-left:6px;vertical-align:2px}
+.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;background:var(--sheet);font-size:13.5px}
+th{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700;
+  text-align:left;padding:8px 10px;border-bottom:3px double var(--ink);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+tbody tr:nth-child(even){background:rgba(35,33,27,.035)}
+tbody tr:hover{background:rgba(29,92,61,.06)}
+.num{text-align:right}
+.mono{font-family:var(--mono);font-size:12.5px}
+.jtag{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;white-space:nowrap}
+.jtag.r{color:var(--red)} .jtag.st{color:var(--ink)}
+td.nil{color:var(--red)}
+.tot{font-weight:700}
+.star{color:var(--red);font-weight:700}
+.allok{background:var(--sheet);border-left:4px solid var(--green);padding:12px 14px;color:var(--green);font-size:14px}
+.foot{font-size:12px;color:var(--muted);font-style:italic;margin-top:10px}
+footer{margin-top:42px;padding-top:10px;border-top:3px double var(--ink);font-size:11.5px;color:var(--muted);
+  font-style:italic;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+/* ---------- responsif ---------- */
+@media(max-width:720px){
+  .panel{grid-template-columns:1fr}
+  .masthead{gap:12px;padding-top:16px}
+  .masthead h1{font-size:24px}
+  .stat .n{font-size:21px}
+  .stat{flex:1 1 50%}
+  .stat:nth-child(odd){border-left:none}
+  .stat:nth-child(n+3){border-top:1px solid var(--rule2)}
+}
+
+/* ---------- cetak A4 hitam-putih ---------- */
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;color:#000}
+  .no-print{display:none!important}
+  .msg{display:none!important}
+  .masthead,.sumbar,.sec h2,footer{border-color:#000}
+  .logo,.stat .n,.stat .l,.jtag.r,.jtag.st,td.nil,.star,.allok,.foot,.tagline,th{color:#000!important}
+  .chip{background:none!important;color:#000!important;border:1px solid #000}
+  .stat{border-color:#000}
+  th{border-bottom:2px solid #000;white-space:normal}
+  td{border-bottom:1px solid #999}
+  tbody tr:nth-child(even),tbody tr:hover{background:transparent!important}
+  .tscroll{overflow:visible}
+  table{font-size:11px}
+  .rank td,.rank th{padding:4px 6px}
+  tr{break-inside:avoid;page-break-inside:avoid}
+  h2,h3{break-after:avoid;page-break-after:avoid}
+  .sec{margin-top:16px}
+  .panel{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <svg class="logo" width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor" aria-hidden="true">
+      <circle cx="18.5" cy="18.5" r="11" stroke-width="2.6"/>
+      <line x1="27" y1="27" x2="37" y2="37" stroke-width="3.4" stroke-linecap="round"/>
+      <line x1="12.5" y1="15.5" x2="24.5" y2="15.5" stroke-width="1.5"/>
+      <line x1="12.5" y1="19.5" x2="24.5" y2="19.5" stroke-width="1.5"/>
+      <line x1="12.5" y1="23.5" x2="20" y2="23.5" stroke-width="1.5"/>
+    </svg>
+    <div>
+      <h1>Leger<em>Lens</em></h1>
+      <p class="tagline">Periksa anomali, remedial &amp; ranking dari buku nilai kelas</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel no-print">
+      <div>
+        <label class="lbl" for="csv">Data CSV — nama, nisn, mapel, &hellip;</label>
+        <textarea id="csv" spellcheck="false" placeholder="nama,nisn,PAIBP,PPKN,BIND,MTK,SEJ,BING&#10;Siswa 01,001,88,90,85,82,87,84&#10;Siswa 02,002,85,84,88,80,83,86&#10;&hellip;"></textarea>
+      </div>
+      <div class="side">
+        <div>
+          <label class="drop" for="file">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M10 13V3.5M6.5 7L10 3.5L13.5 7" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M3.5 13.5v3h13v-3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Unggah file .csv
+            <input type="file" id="file" accept=".csv,text/csv,text/plain" hidden>
+            <span class="hint">atau seret &amp; letakkan file pada area teks</span>
+          </label>
+          <span id="fname"></span>
+        </div>
+        <div class="fld">
+          <label class="lbl" for="floor">Batas nilai minimum (KKM)</label>
+          <input type="number" id="floor" value="80" min="0" max="100" step="1">
+        </div>
+        <div class="btns">
+          <button class="btn" id="btnDemo" type="button">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="1.8" width="10" height="12.4" rx="1"/><line x1="5.5" y1="5" x2="10.5" y2="5"/><line x1="5.5" y1="8" x2="10.5" y2="8"/><line x1="5.5" y1="11" x2="8.5" y2="11"/></svg>
+            Muat CSV demo
+          </button>
+          <button class="btn primary" id="btnRun" type="button">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.3"/><line x1="10.2" y1="10.2" x2="14" y2="14" stroke-linecap="round"/></svg>
+            Analisis
+          </button>
+          <button class="btn" id="btnPrint" type="button">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3.5" y="6" width="9" height="5" rx="1"/><path d="M5.5 6V3h5v3M5.5 11v2.5h5V11"/></svg>
+            Cetak
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <div id="results" hidden></div>
+  </main>
+
+  <footer>
+    <span>LegerLens</span>
+    <span>Semua pemrosesan dilakukan di peramban — data tidak meninggalkan perangkat.</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(s){return document.querySelector(s)};
+var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+
+var DEMO=[
+'nama,nisn,PAIBP,PPKN,BIND,MTK,SEJ,BING',
+'Siswa 01,001,88,90,85,82,87,84',
+'Siswa 02,002,85,84,88,80,83,86',
+'Siswa 03,003,90,88,,84,89,87',
+'Siswa 04,004,82,85,83,74,81,80',
+'Siswa 05,005,86,87,84,85,88,83',
+'Siswa 06,006,84,83,86,88,82,85',
+'Siswa 07,007,89,90,87,86,91,88',
+'Siswa 08,008,80,82,81,79,83,82',
+'Siswa 09,009,87,86,89,90,85,84',
+'Siswa 10,010,83,84,82,81,84,105',
+'Siswa 05,005,86,87,84,85,88,83',
+'Siswa 12,012,85,88,86,83,84,82'
+].join('\n');
+
+function msg(t,cls){var m=$('#msg');m.textContent=t;m.className='msg '+(cls||'')}
+
+function cells(line){
+  return line.split(',').map(function(c){
+    c=c.trim();
+    return (c.length>1&&c.charAt(0)==='"'&&c.charAt(c.length-1)==='"')?c.slice(1,-1):c;
+  });
+}
+
+function parseCSV(text){
+  var lines=text.split(/\r?\n/).filter(function(l){return l.trim()!==''});
+  if(!lines.length) throw 'Tidak ada data untuk dianalisis.';
+  var head=cells(lines[0]);
+  if(head.length<3) throw 'Header tidak valid — minimal: nama, nisn, dan satu kolom mapel.';
+  var subjects=head.slice(2).map(function(s,i){return s||('Mapel '+(i+3))});
+  var rows=[];
+  for(var i=1;i<lines.length;i++){
+    var c=cells(lines[i]), nama=c[0]||'', nisn=c[1]||'';
+    var vals=subjects.map(function(_,j){return c[2+j]||''});
+    if(!nama&&!nisn&&vals.every(function(v){return v===''})) continue;
+    rows.push({nama:nama,nisn:nisn,vals:vals,no:rows.length+1});
+  }
+  if(!rows.length) throw 'Tidak ada baris data siswa.';
+  return {subjects:subjects,rows:rows};
+}
+
+function num(v){ if(v==='')return null; var n=Number(v); return isFinite(n)?n:null; }
+
+function analyze(){
+  var data;
+  try{ data=parseCSV($('#csv').value); }
+  catch(e){ $('#results').hidden=true; msg(String(e),'err'); return false; }
+  var fv=$('#floor').value.trim(), floor=Number(fv);
+  if(fv===''||!isFinite(floor)||floor<0||floor>100){ msg('Batas nilai minimum harus berupa angka 0–100.','err'); return false; }
+
+  var subjects=data.subjects, rows=data.rows, A=[], j,i;
+
+  // 1) kolom mapel yang seluruhnya kosong
+  subjects.forEach(function(s,jj){
+    if(rows.every(function(r){return r.vals[jj]===''}))
+      A.push({t:'Kolom mapel kosong',n:'—',i:'—',m:s,d:'Semua sel pada kolom ini kosong',cls:'st'});
+  });
+  // 2) sel kosong / bukan angka / di luar 0–100 / di bawah batas minimum
+  rows.forEach(function(r){
+    subjects.forEach(function(s,jj){
+      var v=r.vals[jj];
+      if(v===''){A.push({t:'Sel kosong',n:r.nama,i:r.nisn,m:s,d:'—',cls:'r'});return;}
+      var n=num(v);
+      if(n===null)            A.push({t:'Nilai bukan angka',n:r.nama,i:r.nisn,m:s,d:'"'+v+'"',cls:'r'});
+      else if(n<0||n>100)     A.push({t:'Di luar rentang 0–100',n:r.nama,i:r.nisn,m:s,d:v,cls:'r'});
+      else if(n<floor)        A.push({t:'Di bawah batas minimum',n:r.nama,i:r.nisn,m:s,d:v+' (min '+floor+')',cls:'r'});
+    });
+  });
+  // 3) NISN duplikat
+  var first={};
+  rows.forEach(function(r){
+    if(!r.nisn) return;
+    if(first[r.nisn]!==undefined)
+      A.push({t:'NISN duplikat',n:r.nama,i:r.nisn,m:'—',d:'Duplikat dari baris '+first[r.nisn].no+' ('+first[r.nisn].nama+')',cls:'r'});
+    else first[r.nisn]=r;
+  });
+
+  // daftar remedial per mapel (kosong atau di bawah batas)
+  var rem=subjects.map(function(s,jj){
+    var list=rows.filter(function(r){
+      var v=r.vals[jj]; if(v==='')return true;
+      var n=num(v); return n!==null&&n>=0&&n<=100&&n<floor;
+    }).map(function(r){
+      var v=r.vals[jj];
+      return {r:r,v:v,ket:v===''?'Nilai kosong':'Di bawah batas ('+v+' < '+floor+')'};
+    });
+    return {s:s,list:list};
+  }).filter(function(x){return x.list.length});
+  var remTotal=rem.reduce(function(a,x){return a+x.list.length},0);
+
+  // ranking: duplikat NISN dihitung sekali (kemunculan pertama)
+  var seen={}, rk=[];
+  rows.forEach(function(r){
+    if(r.nisn){ if(seen[r.nisn]) return; seen[r.nisn]=true; }
+    var g=subjects.map(function(_,jj){
+      var v=r.vals[jj], n=num(v), ok=(n!==null&&n>=0&&n<=100);
+      return {v:v,n:ok?n:null};
+    });
+    rk.push({
+      r:r,g:g,
+      total:g.reduce(function(a,x){return a+(x.n===null?0:x.n)},0),
+      flag:g.some(function(x){return x.n===null}),
+      tb:g.map(function(x){return x.n===null?-1:x.n})
+    });
+  });
+  rk.sort(function(a,b){
+    if(b.total!==a.total) return b.total-a.total;
+    for(var k=0;k<subjects.length;k++){ var d=(b.tb[k]||0)-(a.tb[k]||0); if(d) return d; }
+    return a.r.nama.localeCompare(b.r.nama,'id');
+  });
+
+  // ---- render ----
+  var h='';
+  h+='<div class="sumbar">'
+    +'<div class="stat"><span class="n">'+rows.length+'</span><span class="l">baris siswa</span></div>'
+    +'<div class="stat"><span class="n">'+rk.length+'</span><span class="l">siswa unik</span></div>'
+    +'<div class="stat"><span class="n'+(A.length?' bad':' good')+'">'+A.length+'</span><span class="l">anomali</span></div>'
+    +'<div class="stat"><span class="n'+(remTotal?' bad':' good')+'">'+remTotal+'</span><span class="l">remedial</span></div>'
+    +'</div>';
+
+  h+='<section class="sec"><h2><span class="secno">1</span>Anomali Data</h2>';
+  if(!A.length) h+='<p class="allok">Tidak ada anomali ditemukan — data bersih.</p>';
+  else{
+    h+='<div class="tscroll"><table><thead><tr><th>Jenis</th><th>Siswa</th><th>NISN</th><th>Mapel</th><th>Nilai / Detail</th></tr></thead><tbody>'
+      +A.map(function(a){
+          return '<tr><td><span class="jtag '+a.cls+'">'+esc(a.t)+'</span></td><td>'+esc(a.n)+'</td>'
+            +'<td class="mono">'+esc(a.i)+'</td><td>'+esc(a.m)+'</td><td class="mono">'+esc(a.d)+'</td></tr>';
+        }).join('')
+      +'</tbody></table></div>';
+  }
+  h+='</section>';
+
+  h+='<section class="sec"><h2><span class="secno">2</span>Daftar Remedial</h2>';
+  if(!rem.length) h+='<p class="allok">Tidak ada siswa remedial — semua nilai memenuhi batas minimum ('+floor+').</p>';
+  else rem.forEach(function(x){
+    h+='<h3>'+esc(x.s)+'<span class="chip">'+x.list.length+' siswa</span></h3>'
+      +'<div class="tscroll"><table><thead><tr><th class="num">#</th><th>Nama Siswa</th><th>NISN</th><th class="num">Nilai</th><th>Keterangan</th></tr></thead><tbody>'
+      +x.list.map(function(it,k){
+          return '<tr><td class="num mono">'+(k+1)+'</td><td>'+esc(it.r.nama)+'</td><td class="mono">'+esc(it.r.nisn)+'</td>'
+            +'<td class="num mono">'+(it.v===''?'—':esc(it.v))+'</td><td>'+esc(it.ket)+'</td></tr>';
+        }).join('')
+      +'</tbody></table></div>';
+  });
+  h+='</section>';
+
+  h+='<section class="sec"><h2><span class="secno">3</span>Ranking Kelas</h2>'
+    +'<div class="tscroll"><table class="rank"><thead><tr><th class="num">#</th><th>Nama Siswa</th><th>NISN</th>'
+    +subjects.map(function(s){return '<th class="num">'+esc(s)+'</th>'}).join('')
+    +'<th class="num">Total</th></tr></thead><tbody>';
+  rk.forEach(function(x,k){
+    h+='<tr><td class="num mono">'+(k+1)+'</td><td>'+esc(x.r.nama)+(x.flag?'<sup class="star">*</sup>':'')+'</td>'
+      +'<td class="mono">'+esc(x.r.nisn)+'</td>'
+      +x.g.map(function(g){return '<td class="num mono'+(g.n===null?' nil':'')+'">'+(g.v===''?'—':esc(g.v))+'</td>'}).join('')
+      +'<td class="num mono tot">'+x.total+'</td></tr>';
+  });
+  h+='</tbody></table></div>'
+    +'<p class="foot"><sup class="star">*</sup> Ada nilai kosong / tidak valid — dihitung 0 dalam total. '
+    +'Baris dengan NISN duplikat hanya dihitung sekali (kemunculan pertama). '
+    +'Nilai total sama diperingkatkan berdasarkan nilai mapel sesuai urutan kolom.</p></section>';
+
+  $('#results').innerHTML=h;
+  $('#results').hidden=false;
+  msg('Analisis selesai — '+rows.length+' baris, '+A.length+' anomali, '+remTotal+' remedial.','ok');
+  $('#results').scrollIntoView({behavior:'smooth',block:'start'});
+  return true;
+}
+
+function readFile(f){
+  var r=new FileReader();
+  r.onload=function(){ $('#csv').value=r.result; $('#fname').textContent='Terakhir dimuat: '+f.name; msg('File "'+f.name+'" dimuat.','ok'); };
+  r.onerror=function(){ msg('Gagal membaca file.','err'); };
+  r.readAsText(f);
+}
+
+$('#btnDemo').addEventListener('click',function(){
+  $('#csv').value=DEMO; $('#fname').textContent='';
+  msg('CSV demo dimuat — klik "Analisis" untuk memproses.','ok');
+  $('#csv').focus();
+});
+$('#btnRun').addEventListener('click',analyze);
+$('#btnPrint').addEventListener('click',function(){
+  if($('#csv').value.trim()){ if(!analyze()) return; }
+  if($('#results').hidden){ msg('Belum ada hasil untuk dicetak — muat data lalu klik "Analisis".','err'); return; }
+  window.print();
+});
+$('#file').addEventListener('change',function(e){ var f=e.target.files[0]; if(f) readFile(f); });
+
+var ta=$('#csv');
+['dragover','dragenter'].forEach(function(ev){ ta.addEventListener(ev,function(e){ e.preventDefault(); ta.classList.add('drag'); }); });
+['dragleave','drop'].forEach(function(ev){ ta.addEventListener(ev,function(e){ e.preventDefault(); ta.classList.remove('drag'); }); });
+ta.addEventListener('drop',function(e){ var f=e.dataTransfer.files[0]; if(f) readFile(f); });
+})();
+</script>
+</body>
+</html>

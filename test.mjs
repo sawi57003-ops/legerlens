@@ -1,0 +1,17 @@
+import { readFileSync } from 'node:fs';
+import { analyze } from './logic.mjs';
+const csv = readFileSync(new URL('./demo.csv', import.meta.url), 'utf8');
+const r = analyze(csv, 80);
+let fail = 0;
+const check = (name, cond) => { console.log((cond ? 'PASS' : 'FAIL') + ' ' + name); if (!cond) fail++; };
+const by = t => r.anomalies.filter(a => a.type === t);
+check('1 nilai kosong (Siswa 03 BIND)', by('kosong').length === 1 && by('kosong')[0].nama === 'Siswa 03' && by('kosong')[0].subject === 'BIND');
+check('2 di bawah 80 (Siswa 04 MTK 74, Siswa 08 MTK 79)', by('di_bawah_minimum').length === 2);
+check('1 di luar rentang (Siswa 10 BING 105)', by('di_luar_rentang').length === 1 && by('di_luar_rentang')[0].nama === 'Siswa 10');
+check('1 NISN duplikat (005)', by('nisn_duplikat').length === 1 && by('nisn_duplikat')[0].nisn === '005');
+check('ranking 1 Siswa 07 total 531', r.ranking[0].nama === 'Siswa 07' && r.ranking[0].total === 531);
+check('ranking 2 Siswa 09 total 521', r.ranking[1].nama === 'Siswa 09' && r.ranking[1].total === 521);
+check('ranking 3 Siswa 10 total 519 (bertanda *), ranking 4 Siswa 01 total 516', r.ranking[2].nama === 'Siswa 10' && r.ranking[2].total === 519 && r.ranking[2].marked === true && r.ranking[3].nama === 'Siswa 01' && r.ranking[3].total === 516);
+check('baris duplikat tidak masuk ranking', r.ranking.filter(x => x.nisn === '005').length === 1);
+console.log(fail === 0 ? 'ALL PASS' : fail + ' FAILED');
+process.exit(fail ? 1 : 0);
